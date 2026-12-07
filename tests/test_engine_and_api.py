@@ -117,6 +117,55 @@ def test_engine_search_modes_and_filters(tmp_path, monkeypatch):
     eng.close()
 
 
+def test_sqlite_zero_offset_batch_hydration(tmp_path, monkeypatch):
+    import sqlite3
+
+    db_path = tmp_path / "ext.db"
+    conn = sqlite3.connect(db_path)
+    conn.execute(
+        "CREATE TABLE messages (mid INTEGER PRIMARY KEY, group_id INTEGER, group_name TEXT, message_id INTEGER, timestamp INTEGER, content TEXT, source_url TEXT)"
+    )
+    conn.execute("INSERT INTO messages VALUES (101, 1, 'Ext', 1, 1736000000, 'External SQL PQ48 record one', '')")
+    conn.execute("INSERT INTO messages VALUES (102, 1, 'Ext', 2, 1736000100, 'External SQL PQ48 record two', '')")
+    conn.commit()
+    conn.close()
+
+    idx_dir = tmp_path / "ext_idx"
+    idx_dir.mkdir(parents=True, exist_ok=True)
+    cfg = ThreadexConfig()
+    cfg.index.dir = str(idx_dir)
+    cfg.index.num_centroids = 2
+    cfg.provider.type = "sqlite"
+    cfg.provider.path = str(db_path)
+
+    prov = load_provider(cfg.provider)
+    rec_path = cfg.index.resolve(cfg.index.records_file)
+    with open(rec_path, "wb") as f:
+        for i, m in enumerate(prov.iter_messages()):
+            # Simulate external storage: storage_offset=0, storage_length=0
+            f.write(RECORD_STRUCT.pack(m.mid, m.group_id, m.message_id, m.timestamp, i % 2, b"\x00" * 48, 0, 0, 0))
+    prov.close()
+
+    build_ivf(cfg)
+    build_lexical(cfg)
+
+    monkeypatch.setattr("threadex.engine.search.TORCH_AVAILABLE", False)
+    eng = ThreadexEngine(config=cfg)
+    calls = []
+    orig_get_messages = eng.provider.get_messages
+
+    def tracked_get_messages(mids):
+        calls.append(list(mids))
+        return orig_get_messages(mids)
+
+    monkeypatch.setattr(eng.provider, "get_messages", tracked_get_messages)
+    res = eng.search("PQ48", mode="exact", top_k=10)
+    assert len(res) == 2
+    assert len(calls) == 1  # Single batch call for both records
+    assert set(calls[0]) == {101, 102}
+    eng.close()
+
+
 def test_fastapi_endpoints_and_optional_auth(tmp_path, monkeypatch):
     cfg = _build_synthetic_index(tmp_path)
     cfg.server.auth_passcode = "testpass"

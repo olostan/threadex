@@ -1,15 +1,11 @@
-"""Configurable CSV byte-offset MessageProvider.
-
-Maintains 100% zero-copy compatibility with existing 96-byte records_96.bin archives
-while keeping column mappings completely generic and configurable.
-"""
+"""Configurable CSV byte-offset MessageProvider."""
 
 from __future__ import annotations
 
 import csv
 import io
 import os
-from typing import Iterator, Optional, Tuple
+from typing import Iterator, List, Optional, Tuple
 
 from threadex.providers.base import MessageProvider, MessageRecord
 
@@ -71,7 +67,7 @@ class CsvOffsetProvider(MessageProvider):
             storage_length=len(raw_bytes),
         )
 
-    def iter_messages(self) -> Iterator[MessageRecord]:
+    def iter_messages(self, batch_size: int = 10_000) -> Iterator[MessageRecord]:
         with open(self.csv_path, "rb") as f:
             idx = 0
             while True:
@@ -87,12 +83,43 @@ class CsvOffsetProvider(MessageProvider):
                     yield rec
                 idx += 1
 
-    def get_message(self, offset: int, length: int, mid: int = 0) -> Optional[MessageRecord]:
-        if self._fp is None or length <= 0:
-            return None
-        self._fp.seek(offset)
-        raw_bytes = self._fp.read(length)
-        return self._parse_raw_line(raw_bytes, offset, mid=mid)
+    def fetch_batch(self, after_mid: int = 0, limit: int = 10_000) -> List[MessageRecord]:
+        out: List[MessageRecord] = []
+        for rec in self.iter_messages():
+            if rec.mid > after_mid:
+                out.append(rec)
+                if len(out) >= limit:
+                    break
+        return out
+
+    def get_messages(self, mids: List[int]) -> List[Optional[MessageRecord]]:
+        if not mids or not os.path.exists(self.csv_path):
+            return [None] * len(mids)
+        wanted = set(mids)
+        found = {}
+        for rec in self.iter_messages():
+            if rec.mid in wanted:
+                found[rec.mid] = rec
+                if len(found) == len(wanted):
+                    break
+        return [found.get(m) for m in mids]
+
+    def get_messages_with_hints(
+        self,
+        mids: List[int],
+        hints: Optional[List[Tuple[int, int]]] = None,
+    ) -> List[Optional[MessageRecord]]:
+        if self._fp is None or not hints or len(hints) != len(mids):
+            return self.get_messages(mids)
+        out: List[Optional[MessageRecord]] = []
+        for mid, (offset, length) in zip(mids, hints):
+            if length <= 0:
+                out.append(None)
+                continue
+            self._fp.seek(offset)
+            raw_bytes = self._fp.read(length)
+            out.append(self._parse_raw_line(raw_bytes, offset, mid=mid))
+        return out
 
     def health_check(self) -> Tuple[bool, str]:
         if not os.path.exists(self.csv_path):

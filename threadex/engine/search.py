@@ -628,51 +628,64 @@ class ThreadexEngine:
         seen_fingerprints = set()
         evaluated = []
 
-        for idx in top_indices:
-            row_idx = int(cand_rows[idx])
-            base = row_idx * RECORD_SIZE
-            mid, gid, msg_id, ts, _, _, storage_off, storage_len, _ = RECORD_STRUCT.unpack(
-                self.rec_mmap[base : base + RECORD_SIZE]
-            )
-            if group_id is not None and gid != group_id:
-                continue
-            if storage_len == 0:
-                continue
-
-            msg = self.provider.get_message(storage_off, storage_len, mid=mid)
-            if msg is None or not msg.content:
-                continue
-
-            content = msg.content.strip()
-            content_lower = content.lower()
-
-            if any(neg in content_lower for neg in neg_filters):
-                continue
-            if any(phrase not in content_lower for phrase in pos_phrases):
-                continue
-
-            if dedup:
-                fp = normalize_text_for_dedup(content)
-                if not fp or fp in seen_fingerprints:
-                    continue
-                seen_fingerprints.add(fp)
-
-            evaluated.append(
-                (
-                    final_scores[idx],
-                    sem_scores[idx],
-                    lex_scores[idx],
-                    row_idx,
-                    mid,
-                    gid,
-                    msg_id,
-                    ts,
-                    msg,
-                    storage_off,
+        # Collect candidate metadata in batches to minimize provider round-trips
+        fetch_batch_size = min(64, max(target_eval * 2, 16))
+        pos = 0
+        while pos < len(top_indices) and len(evaluated) < target_eval:
+            meta_batch = []
+            while pos < len(top_indices) and len(meta_batch) < fetch_batch_size:
+                idx = top_indices[pos]
+                pos += 1
+                row_idx = int(cand_rows[idx])
+                base = row_idx * RECORD_SIZE
+                mid, gid, msg_id, ts, _, _, storage_off, storage_len, _ = RECORD_STRUCT.unpack(
+                    self.rec_mmap[base : base + RECORD_SIZE]
                 )
-            )
-            if len(evaluated) >= target_eval:
-                break
+                if group_id is not None and gid != group_id:
+                    continue
+                meta_batch.append((idx, row_idx, mid, gid, msg_id, ts, storage_off, storage_len))
+
+            if not meta_batch:
+                continue
+
+            mids = [m[2] for m in meta_batch]
+            hints = [(m[6], m[7]) for m in meta_batch]
+            fetched_msgs = self.provider.get_messages_with_hints(mids, hints)
+
+            for (idx, row_idx, mid, gid, msg_id, ts, storage_off, _), msg in zip(meta_batch, fetched_msgs):
+                if msg is None or not msg.content:
+                    continue
+
+                content = msg.content.strip()
+                content_lower = content.lower()
+
+                if any(neg in content_lower for neg in neg_filters):
+                    continue
+                if any(phrase not in content_lower for phrase in pos_phrases):
+                    continue
+
+                if dedup:
+                    fp = normalize_text_for_dedup(content)
+                    if not fp or fp in seen_fingerprints:
+                        continue
+                    seen_fingerprints.add(fp)
+
+                evaluated.append(
+                    (
+                        final_scores[idx],
+                        sem_scores[idx],
+                        lex_scores[idx],
+                        row_idx,
+                        mid,
+                        gid,
+                        msg_id,
+                        ts,
+                        msg,
+                        storage_off,
+                    )
+                )
+                if len(evaluated) >= target_eval:
+                    break
 
         page_evaluated = evaluated[offset : offset + top_k]
         self.last_total_matches = max(total_matches, len(evaluated)) if group_id is None else len(evaluated)
