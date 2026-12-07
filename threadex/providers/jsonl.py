@@ -1,11 +1,11 @@
-"""Generic JSONL MessageProvider with O(1) byte-offset hydration."""
+"""Generic JSONL MessageProvider with O(1) byte-offset hint hydration."""
 
 from __future__ import annotations
 
 import json
 import os
 from datetime import datetime
-from typing import Iterator, Optional, Tuple
+from typing import Iterator, List, Optional, Tuple
 
 from threadex.providers.base import MessageProvider, MessageRecord
 
@@ -28,17 +28,7 @@ def _parse_ts(val) -> int:
 
 
 class JsonlProvider(MessageProvider):
-    """Reads messages from a JSON Lines (.jsonl) file.
-
-    Expected JSON fields per line (all optional except `content`/`text`):
-      - `mid` / `id`: integer message ID (defaults to line index)
-      - `group_id` / `channel_id`: integer group/stream ID (defaults to 0)
-      - `group_name` / `channel_name`: display name of the group/channel
-      - `message_id`: integer message sequence within group
-      - `timestamp` / `date`: unix timestamp or ISO date string
-      - `content` / `text`: message body
-      - `source_url` / `url`: optional link back to the original message
-    """
+    """Reads messages from a JSON Lines (.jsonl) file."""
 
     provider_name = "jsonl"
 
@@ -73,7 +63,7 @@ class JsonlProvider(MessageProvider):
             storage_length=len(raw_line),
         )
 
-    def iter_messages(self) -> Iterator[MessageRecord]:
+    def iter_messages(self, batch_size: int = 10_000) -> Iterator[MessageRecord]:
         with open(self.path, "rb") as f:
             idx = 0
             while True:
@@ -86,12 +76,43 @@ class JsonlProvider(MessageProvider):
                     yield rec
                 idx += 1
 
-    def get_message(self, offset: int, length: int, mid: int = 0) -> Optional[MessageRecord]:
-        if self._fp is None or length <= 0:
-            return None
-        self._fp.seek(offset)
-        raw = self._fp.read(length)
-        return self._row_to_record(raw, offset, fallback_id=mid)
+    def fetch_batch(self, after_mid: int = 0, limit: int = 10_000) -> List[MessageRecord]:
+        out: List[MessageRecord] = []
+        for rec in self.iter_messages():
+            if rec.mid > after_mid:
+                out.append(rec)
+                if len(out) >= limit:
+                    break
+        return out
+
+    def get_messages(self, mids: List[int]) -> List[Optional[MessageRecord]]:
+        if not mids or not os.path.exists(self.path):
+            return [None] * len(mids)
+        wanted = set(mids)
+        found = {}
+        for rec in self.iter_messages():
+            if rec.mid in wanted:
+                found[rec.mid] = rec
+                if len(found) == len(wanted):
+                    break
+        return [found.get(m) for m in mids]
+
+    def get_messages_with_hints(
+        self,
+        mids: List[int],
+        hints: Optional[List[Tuple[int, int]]] = None,
+    ) -> List[Optional[MessageRecord]]:
+        if self._fp is None or not hints or len(hints) != len(mids):
+            return self.get_messages(mids)
+        out: List[Optional[MessageRecord]] = []
+        for mid, (offset, length) in zip(mids, hints):
+            if length <= 0:
+                out.append(None)
+                continue
+            self._fp.seek(offset)
+            raw = self._fp.read(length)
+            out.append(self._row_to_record(raw, offset, fallback_id=mid))
+        return out
 
     def health_check(self) -> Tuple[bool, str]:
         if not os.path.exists(self.path):

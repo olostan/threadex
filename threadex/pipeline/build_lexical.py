@@ -39,17 +39,24 @@ def build_lexical(config: Optional[ThreadexConfig] = None, max_records: Optional
     print(f"Building lexical inverted index over {total:,} records...")
     postings: Dict[str, List[int]] = defaultdict(list)
 
-    for row_idx in range(total):
-        base = row_idx * RECORD_SIZE
-        mid, _, _, _, _, _, storage_off, storage_len, _ = RECORD_STRUCT.unpack(mm[base : base + RECORD_SIZE])
-        if storage_len == 0:
-            continue
-        msg = provider.get_message(storage_off, storage_len, mid=mid)
-        if msg is None or not msg.content:
-            continue
-        seen_stems = set(extract_stems(msg.content))
-        for st in seen_stems:
-            postings[st].append(row_idx)
+    for start in range(0, total, 1000):
+        end = min(start + 1000, total)
+        mids = []
+        hints = []
+        row_ids = []
+        for row_idx in range(start, end):
+            base = row_idx * RECORD_SIZE
+            mid, _, _, _, _, _, storage_off, storage_len, _ = RECORD_STRUCT.unpack(mm[base : base + RECORD_SIZE])
+            mids.append(mid)
+            hints.append((storage_off, storage_len))
+            row_ids.append(row_idx)
+        msgs = provider.get_messages_with_hints(mids, hints)
+        for row_idx, msg in zip(row_ids, msgs):
+            if msg is None or not msg.content:
+                continue
+            seen_stems = set(extract_stems(msg.content))
+            for st in seen_stems:
+                postings[st].append(row_idx)
 
     mm.close()
     f_rec.close()

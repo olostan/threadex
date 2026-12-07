@@ -20,12 +20,15 @@ def test_jsonl_provider_and_non_unique_message_ids(tmp_path):
     assert msg_ids.count(1) > 1
     assert len({m.mid for m in msgs}) == 8
 
-    # O(1) offset hydration
+    # O(1) offset hint hydration + mid-only batch lookup
     third = msgs[2]
-    fetched = prov.get_message(third.storage_offset, third.storage_length, mid=third.mid)
-    assert fetched is not None
-    assert fetched.content == third.content
-    assert fetched.group_id == third.group_id
+    fetched_hint = prov.get_messages_with_hints([third.mid], [(third.storage_offset, third.storage_length)])[0]
+    assert fetched_hint is not None
+    assert fetched_hint.content == third.content
+    assert fetched_hint.group_id == third.group_id
+
+    fetched_by_id = prov.get_messages([third.mid, msgs[0].mid])
+    assert [m.content for m in fetched_by_id] == [third.content, msgs[0].content]
     prov.close()
 
 
@@ -52,7 +55,12 @@ def test_sqlite_provider_batch_and_single_lookup(tmp_path):
     all_msgs = list(prov.iter_messages())
     assert len(all_msgs) == 2
 
-    batch = prov.get_messages_batch([(0, 0, 20), (0, 0, 10)])
+    page1 = prov.fetch_batch(after_mid=0, limit=1)
+    page2 = prov.fetch_batch(after_mid=page1[-1].mid, limit=1)
+    assert [m.mid for m in page1] == [10]
+    assert [m.mid for m in page2] == [20]
+
+    batch = prov.get_messages([20, 10])
     assert [m.content for m in batch] == ["Second SQL message", "First SQL message"]
     prov.close()
 
@@ -71,7 +79,7 @@ def test_csv_offset_provider(tmp_path):
     assert msgs[0].group_name == "Ops Group"
     assert msgs[0].content == "Deploy complete on cluster"
 
-    fetched = prov.get_message(msgs[0].storage_offset, msgs[0].storage_length, mid=msgs[0].mid)
+    fetched = prov.get_messages_with_hints([msgs[0].mid], [(msgs[0].storage_offset, msgs[0].storage_length)])[0]
     assert fetched is not None
     assert fetched.source_url == "https://example.com/55/1"
     prov.close()

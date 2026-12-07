@@ -6,7 +6,7 @@ Configure in threadex.toml:
   custom_class = "examples.custom_provider_example:InMemoryDemoProvider"
 """
 
-from typing import Iterator, Optional
+from typing import List, Optional
 from threadex.config import ProviderConfig
 from threadex.providers.base import MessageProvider, MessageRecord
 
@@ -24,13 +24,11 @@ class InMemoryDemoProvider(MessageProvider):
                 timestamp=1736000000,
                 content="Hello from a custom Threadex MessageProvider!",
                 source_url="https://example.com/demo/1",
-                storage_offset=1,
-                storage_length=48,
             )
         }
 
-    def iter_messages(self) -> Iterator[MessageRecord]:
-        return iter(self._records.values())
+    def fetch_batch(self, after_mid: int = 0, limit: int = 10_000) -> List[MessageRecord]:
+        return [r for mid, r in sorted(self._records.items()) if mid > after_mid][:limit]
 
-    def get_message(self, offset: int, length: int, mid: int = 0) -> Optional[MessageRecord]:
-        return self._records.get(mid or offset)
+    def get_messages(self, mids: List[int]) -> List[Optional[MessageRecord]]:
+        return [self._records.get(m) for m in mids]

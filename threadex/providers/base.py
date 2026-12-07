@@ -1,6 +1,6 @@
 """Abstract MessageProvider interface for Threadex.
 
-Any data source (JSONL, SQLite, CSV, Postgres, HTTP API, or an existing binary archive)
+Any data source (SQL, Postgres, ClickHouse, HTTP API, JSONL, SQLite, CSV)
 can implement MessageProvider to plug into Threadex's ingestion and search engine.
 """
 
@@ -36,28 +36,51 @@ class MessageRecord:
 
 
 class MessageProvider(ABC):
-    """Pluggable backend interface for reading messages during ingestion and search."""
+    """Pluggable backend interface for reading messages during ingestion and search.
+
+    External database/HTTP providers only need to implement:
+      - `get_messages(mids)`: fetch a batch of messages by global `mid` list
+      - `fetch_batch(after_mid, limit)`: keyset-paginated batch stream for indexing
+    """
 
     provider_name: str = "base"
 
     @abstractmethod
-    def iter_messages(self) -> Iterator[MessageRecord]:
-        """Streams all messages in chronological or storage order for indexing/rebuilding."""
+    def get_messages(self, mids: List[int]) -> List[Optional[MessageRecord]]:
+        """Fetches messages corresponding to the given list of `mid`s (in the same order)."""
         raise NotImplementedError
 
-    @abstractmethod
-    def get_message(self, offset: int, length: int, mid: int = 0) -> Optional[MessageRecord]:
-        """Fetches a single message by its storage reference (offset/length or primary mid)."""
-        raise NotImplementedError
+    def get_message(self, mid: int) -> Optional[MessageRecord]:
+        """Convenience single-message lookup by `mid`."""
+        res = self.get_messages([mid])
+        return res[0] if res else None
 
-    def get_messages_batch(
-        self, refs: List[Tuple[int, int, int]]
+    def get_messages_with_hints(
+        self,
+        mids: List[int],
+        hints: Optional[List[Tuple[int, int]]] = None,
     ) -> List[Optional[MessageRecord]]:
-        """Batch-fetches messages given [(offset, length, mid), ...].
+        """Fetches messages by `mid`, optionally using (offset, length) storage hints.
 
-        Providers backed by SQL or HTTP can override this for a single round-trip.
+        Database/HTTP providers ignore `hints` and simply delegate to `get_messages(mids)`.
+        Flat-file providers (CSV/JSONL) can override this for O(1) seek without a RAM map.
         """
-        return [self.get_message(off, length, mid) for off, length, mid in refs]
+        return self.get_messages(mids)
+
+    def fetch_batch(self, after_mid: int = 0, limit: int = 10_000) -> List[MessageRecord]:
+        """Keyset-paginated batch fetch (`mid > after_mid ORDER BY mid LIMIT limit`)."""
+        raise NotImplementedError
+
+    def iter_messages(self, batch_size: int = 10_000) -> Iterator[MessageRecord]:
+        """Streams all messages by paging through `fetch_batch`."""
+        after_mid = 0
+        while True:
+            batch = self.fetch_batch(after_mid=after_mid, limit=batch_size)
+            if not batch:
+                break
+            for rec in batch:
+                yield rec
+            after_mid = batch[-1].mid
 
     def count(self) -> Optional[int]:
         """Returns total number of messages if known cheaply, else None."""
