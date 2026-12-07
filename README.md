@@ -71,6 +71,13 @@ custom_class = "my_module:MyProvider"
 
 ---
 
+## Documentation
+
+- **[Step-by-Step Guide: From Raw CSV to Live Search UI](docs/GETTING_STARTED_CSV_TO_UI.md)** — Complete 6-step walkthrough: CSV column mapping, `threadex doctor`, codebook training, ingestion, Rust IVF/lexical builders, and serving the UI.
+- **[Distributed GPU Workers Guide](docs/GPU_WORKERS_SETUP.md)** — How to configure and run GPU workers on **RunPod**, **Linux**, **Windows**, and **macOS (Apple Silicon MPS)**.
+
+---
+
 ## Configuration & API Routes
 
 - `GET /api/config` — Public UI & setup configuration

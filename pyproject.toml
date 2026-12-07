@@ -10,7 +10,7 @@ readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"
 authors = [
-    {name = "Threadex Contributors"}
+    {name = "Valentyn Shybanov", email = "olostan@gmail.com"}
 ]
 keywords = ["semantic-search", "vector-search", "pq48", "hybrid-search", "inverted-index", "mmap"]
 classifiers = [
