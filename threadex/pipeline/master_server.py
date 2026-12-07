@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TeleZip V3 Ingestion Master Server.
+"""Threadex Ingestion Master Server.
 
 Coordinates distributed GPU workers (e.g. RunPod instances) for high-throughput
 parallel re-embedding and in-place Residual PQ48 index population.
@@ -540,7 +540,7 @@ def monitor_loop():
 
 def main():
     global state
-    parser = argparse.ArgumentParser(description="TeleZip V3: Ingestion Master Server")
+    parser = argparse.ArgumentParser(description="Threadex: Ingestion Master Server")
     parser.add_argument("--port", type=int, default=8005)
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--records", default="./index_data/records_96.bin")
@@ -552,7 +552,7 @@ def main():
     args = parser.parse_args()
 
     print("=" * 70)
-    print("🚀 TeleZip V3: Ingestion Master Server Starting...")
+    print("🚀 Threadex: Ingestion Master Server Starting...")
     print(f"  Listening on http://{args.host}:{args.port}")
     print(f"  Records: {args.records}")
     print("=" * 70)

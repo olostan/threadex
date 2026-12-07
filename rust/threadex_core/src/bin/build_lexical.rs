@@ -13,10 +13,10 @@ use clap::Parser;
 use hashbrown::HashMap;
 use memmap2::MmapOptions;
 use rayon::prelude::*;
-use telezip_core::{RECORD_SIZE, TERM_MAX_BYTES, LexiconEntry, extract_stems};
+use threadex_core::{RECORD_SIZE, TERM_MAX_BYTES, LexiconEntry, extract_stems};
 
 #[derive(Parser, Debug)]
-#[command(author, version, about = "TeleZip V4: Native Rust Lexical Inverted Index Generator")]
+#[command(author, version, about = "Threadex: Native Rust Lexical Inverted Index Generator")]
 struct Args {
     #[arg(short, long, default_value = "./index_data/records_96.bin")]
     records: PathBuf,
@@ -137,7 +137,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let args = Args::parse();
 
     println!("======================================================================");
-    println!("⚡ TeleZip V4: Native Rust Parallel Lexical Inverted Index Builder");
+    println!("⚡ Threadex: Native Rust Parallel Lexical Inverted Index Builder");
     println!("  Records file: {:?}", args.records);
     println!("  CSV file:     {:?}", args.csv);
     println!("  Output dir:   {:?}", args.output_dir);

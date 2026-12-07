@@ -12,12 +12,12 @@ use std::time::Instant;
 
 use clap::Parser;
 use memmap2::MmapOptions;
-use telezip_core::RECORD_SIZE;
-use telezip_core::query_parser::QueryParser;
-use telezip_core::evaluator::Evaluator;
+use threadex_core::RECORD_SIZE;
+use threadex_core::query_parser::QueryParser;
+use threadex_core::evaluator::Evaluator;
 
 #[derive(Parser, Debug)]
-#[command(author, version, about = "TeleZip V4: Elasticsearch Drop-In Hybrid Search CLI")]
+#[command(author, version, about = "Threadex: Elasticsearch Drop-In Hybrid Search CLI")]
 struct Args {
     #[arg(short, long)]
     query: String,
@@ -51,7 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let args = Args::parse();
 
     println!("======================================================================");
-    println!("⚡ TeleZip V4: Native Hybrid Search Engine (Elasticsearch AST)");
+    println!("⚡ Threadex: Native Hybrid Search Engine (Elasticsearch AST)");
     println!("  Query:      {:?}", args.query);
     println!("  Mode:       {:?}", args.mode);
     println!("  Limit:      {}", args.limit);

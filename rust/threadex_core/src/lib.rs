@@ -1,4 +1,4 @@
-//! TeleZip V4 Core Engine: Zero-Copy Binary Index Data Structures and Algorithms.
+//! Threadex Core Engine: Zero-Copy Binary Index Data Structures and Algorithms.
 
 pub mod query_parser;
 pub mod evaluator;

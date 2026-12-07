@@ -12,10 +12,10 @@ use std::time::Instant;
 
 use clap::Parser;
 use memmap2::MmapOptions;
-use telezip_core::{LEXICON_ENTRY_SIZE, TERM_MAX_BYTES, LexiconEntry};
+use threadex_core::{LEXICON_ENTRY_SIZE, TERM_MAX_BYTES, LexiconEntry};
 
 #[derive(Parser, Debug)]
-#[command(author, version, about = "TeleZip V4: Streaming K-Way Lexical Index Merger")]
+#[command(author, version, about = "Threadex: Streaming K-Way Lexical Index Merger")]
 struct Args {
     #[arg(short, long, default_value = "./index_data")]
     dir: PathBuf,
@@ -96,7 +96,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let args = Args::parse();
 
     println!("======================================================================");
-    println!("⚡ TeleZip V4: Streaming K-Way Lexical Index Merger");
+    println!("⚡ Threadex: Streaming K-Way Lexical Index Merger");
     println!("  Directory: {:?}", args.dir);
     println!("======================================================================");
 

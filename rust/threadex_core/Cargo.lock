@@ -308,7 +308,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "telezip_core"
+name = "threadex_core"
 version = "0.4.0"
 dependencies = [
  "byteorder",

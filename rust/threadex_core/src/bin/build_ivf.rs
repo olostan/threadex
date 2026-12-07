@@ -11,10 +11,10 @@ use std::time::Instant;
 use clap::Parser;
 use memmap2::{MmapOptions, MmapMut};
 use rayon::prelude::*;
-use telezip_core::{RECORD_SIZE, NUM_CENTROIDS, IvfOffsetEntry};
+use threadex_core::{RECORD_SIZE, NUM_CENTROIDS, IvfOffsetEntry};
 
 #[derive(Parser, Debug)]
-#[command(author, version, about = "TeleZip V4: Blazing-Fast Parallel IVF Builder")]
+#[command(author, version, about = "Threadex: Blazing-Fast Parallel IVF Builder")]
 struct Args {
     #[arg(short, long, default_value = "./index_data/records_96.bin")]
     records: PathBuf,
@@ -33,7 +33,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let args = Args::parse();
 
     println!("======================================================================");
-    println!("⚡ TeleZip V4: Native Rust Parallel IVF Index Builder");
+    println!("⚡ Threadex: Native Rust Parallel IVF Index Builder");
     println!("  Records file: {:?}", args.records);
     println!("  Output dir:   {:?}", args.output_dir);
     println!("======================================================================");

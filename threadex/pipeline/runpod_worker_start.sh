@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# 🚀 TeleZip V4: Autonomous RunPod Extreme-Throughput Worker Launcher
+# 🚀 Threadex: Autonomous RunPod Extreme-Throughput Worker Launcher
 # ==============================================================================
 # Usage:
 #   curl -s http://100.82.176.81:8005/v4/run-runpod.sh | bash
@@ -15,7 +15,7 @@ export NO_PROXY="pypi.org,files.pythonhosted.org,huggingface.co,hf.co,github.com
 export no_proxy="pypi.org,files.pythonhosted.org,huggingface.co,hf.co,github.com,127.0.0.1,localhost"
 
 echo "=================================================================="
-echo " ⚡ TeleZip V4: Autonomous RunPod GPU Worker (Rust-Accelerated)"
+echo " ⚡ Threadex: Autonomous RunPod GPU Worker (Rust-Accelerated)"
 echo " Target Server:    $SERVER_URL"
 echo " Batch Size:       $BATCH_SIZE"
 echo "=================================================================="
@@ -41,7 +41,7 @@ if ! curl -s $PROXY_ARG -m 5 "$SERVER_URL/config" > /dev/null; then
     echo "⚠️ Cannot reach $SERVER_URL. Verifying Tailscale..."
     exit 1
 fi
-echo "✓ Connected to TeleZip master server."
+echo "✓ Connected to Threadex master server."
 
 # 3. Download Native Rust Shared Library
 echo -e "\n[2/4] Downloading pre-compiled native Rust accelerator (libfast_tokenizer.so)..."

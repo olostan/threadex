@@ -1,4 +1,4 @@
-//! TeleZip V4: Lexical AST Query Parser (Elasticsearch / Lucene Grammar).
+//! Threadex: Lexical AST Query Parser (Elasticsearch / Lucene Grammar).
 //!
 //! Parses complex search syntax:
 //! - Exact Phrases: `"air defense"`, `"donald trump"`, `"атака дронів"`

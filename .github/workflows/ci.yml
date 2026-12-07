@@ -27,7 +27,7 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Run pytest (unit & API)
-        run: pytest -v --ignore=tests/test_web_ui.py
+        run: python -m pytest -v --ignore=tests/test_web_ui.py
 
   web-e2e:
     runs-on: ubuntu-latest
@@ -46,7 +46,7 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Run Web UI Playwright E2E tests
-        run: pytest -v tests/test_web_ui.py
+        run: python -m pytest -v tests/test_web_ui.py
 
   rust-check:
     runs-on: ubuntu-latest

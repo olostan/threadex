@@ -26,7 +26,7 @@ fn main() -> Result<(), Error> {
     tokenizer.with_padding(Some(pad));
 
     let sample_texts: Vec<String> = (0..10_000)
-        .map(|i| format!("passage: Test message from telegram channel number {} discussing technology and programming in rust and python", i))
+        .map(|i| format!("passage: Test message from message group number {} discussing technology and programming in rust and python", i))
         .collect();
 
     println!("Starting Rust Tokenizer Benchmark with Fixed Padding (10,000 messages)...");

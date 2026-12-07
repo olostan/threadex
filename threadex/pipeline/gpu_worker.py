@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-TeleZip V4 Extreme-Throughput GPU Worker (Decoupled 3-Stage Pipeline)
+Threadex Extreme-Throughput GPU Worker (Decoupled 3-Stage Pipeline)
 Architecture:
   Stage 1: 16 Parallel Network Fetchers (Pure HTTP Keep-Alive streaming to RAM)
   Stage 2: 1 Dedicated Tokenizer Worker (Native Rust Rayon SIMD with zero context switching)
@@ -164,11 +164,11 @@ def create_http_session(proxy_url: Optional[str] = None) -> Any:
     session.mount("https://", adapter)
     session.headers.update({
         "Connection": "keep-alive",
-        "User-Agent": "TeleZipWorkerV4/4.0"
+        "User-Agent": "ThreadexWorker/4.0"
     })
     return session
 
-def download_codebooks(server_url: str, output_dir: str = "/tmp/telezip_codebooks"):
+def download_codebooks(server_url: str, output_dir: str = "/tmp/threadex_codebooks"):
     os.makedirs(output_dir, exist_ok=True)
     c_path = os.path.join(output_dir, "centroids_4096_f32.bin")
     pq_path = os.path.join(output_dir, "pq48_codebooks_f32.bin")
@@ -356,7 +356,7 @@ def worker_loop(
     model_name: str = "intfloat/multilingual-e5-small"
 ):
     print("=" * 70)
-    print(f"🚀 TeleZip V4 Extreme-Throughput Worker [{worker_id}] Starting...")
+    print(f"🚀 Threadex Extreme-Throughput Worker [{worker_id}] Starting...")
     print(f"  Target Server:        {server_url}")
     print(f"  Compute Device:       {device} | Sub-batch: {batch_size}")
     print(f"  Rust Accelerator:     {so_path}")
@@ -508,7 +508,7 @@ def worker_loop(
 
 if __name__ == "__main__":
     import argparse
-    parser = argparse.ArgumentParser(description="TeleZip V4 GPU Worker")
+    parser = argparse.ArgumentParser(description="Threadex GPU Worker")
     parser.add_argument("--server", type=str, default="http://127.0.0.1:8005", help="Master server URL")
     parser.add_argument("--worker-id", type=str, default=f"pod-{socket.gethostname()[:8]}", help="Worker identifier")
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu", help="Compute device")

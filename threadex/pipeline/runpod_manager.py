@@ -42,7 +42,7 @@ def get_credentials():
     api_key = os.getenv("RUNPOD_API_KEY")
     ts_key = os.getenv("TAILSCALE_AUTHKEY")
 
-    for path in ("~/.threadex_runpod.json", "~/.telezip_runpod.json"):
+    for path in ("~/.threadex_runpod.json", "~/.threadex_runpod.json"):
         config_file = os.path.expanduser(path)
         if os.path.exists(config_file):
             try:
@@ -113,7 +113,7 @@ def launch_pod(api_key: str, ts_key: str, gpu: str, cloud_type: str = "ALL", ser
     }
     """
 
-    pod_name = f"telezip-v3-{gpu.lower()}{name_suffix}"
+    pod_name = f"threadex-{gpu.lower()}{name_suffix}"
     input_payload = {
         "cloudType": cloud_type,
         "gpuCount": 1,
@@ -190,7 +190,7 @@ def terminate_all(api_key: str):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="TeleZip V3: Autonomous RunPod Fleet Manager")
+    parser = argparse.ArgumentParser(description="Threadex: Autonomous RunPod Fleet Manager")
     subparsers = parser.add_subparsers(dest="action")
 
     # config
@@ -202,7 +202,7 @@ def main():
     p_launch = subparsers.add_parser("launch", help="Launch 1 or more RunPod GPU workers")
     p_launch.add_argument("--gpu", default="4090", choices=list(GPU_MAP.keys()), help="GPU type")
     p_launch.add_argument("--count", type=int, default=1, help="Number of pods to launch (e.g. 4 or 6)")
-    p_launch.add_argument("--server", default=DEFAULT_SERVER, help="TeleZip server URL (Tailscale IP)")
+    p_launch.add_argument("--server", default=DEFAULT_SERVER, help="Threadex server URL (Tailscale IP)")
     p_launch.add_argument("--cloud-type", default="ALL", choices=["ALL", "SECURE", "COMMUNITY"], help="RunPod Cloud type")
 
     # list
