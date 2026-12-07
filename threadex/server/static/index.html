@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Threadex — Hybrid Semantic Search</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    code, pre, .font-mono { font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-teal-500 selection:text-white">
+
+  <!-- Optional Auth Gate Modal -->
+  <div id="auth-gate-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md">
+    <div class="max-w-md w-full mx-4 p-8 rounded-3xl bg-slate-900 border border-slate-800 shadow-2xl text-center space-y-6">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-tr from-teal-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-teal-500/20">
+        <svg class="w-7 h-7 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+        </svg>
+      </div>
+      <div>
+        <h2 id="auth-title" class="text-2xl font-bold text-slate-100 mb-1.5">Search Prototype</h2>
+        <p id="auth-subtitle" class="text-xs text-slate-400">Enter access code to continue</p>
+      </div>
+      <div class="space-y-3">
+        <input id="auth-passcode-input" type="password" placeholder="code" class="w-full bg-slate-950 border-2 border-slate-800 rounded-xl py-3 px-4 text-center text-sm font-mono text-slate-100 placeholder-slate-600 focus:outline-none focus:border-teal-500/80 transition" autocomplete="off" />
+        <button id="auth-send-btn" class="hidden w-full bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-400 hover:to-teal-500 text-white font-medium text-sm py-3 px-4 rounded-xl shadow-lg shadow-teal-500/20 transition flex items-center justify-center gap-2 cursor-pointer">
+          <span id="auth-send-label">Submit</span>
+        </button>
+      </div>
+      <div id="auth-error-msg" class="hidden text-xs text-red-400 font-medium"></div>
+    </div>
+  </div>
+
+  <!-- Top Navbar -->
+  <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-500 to-indigo-500 flex items-center justify-center shadow-lg shadow-teal-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+        <div>
+          <span id="brand-title" class="text-lg font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-teal-400 via-cyan-300 to-indigo-400">Threadex</span>
+          <span id="brand-subtitle" class="text-xs text-slate-400 ml-1.5 font-medium px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700/60">Hybrid Search</span>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-2.5">
+        <span id="corpus-stat" class="hidden sm:inline-flex items-center text-xs font-mono text-teal-400/90 bg-teal-950/40 border border-teal-800/40 px-2.5 py-1 rounded-full">
+          ● 0 messages
+        </span>
+        <span id="cluster-stat" class="hidden md:inline-flex items-center text-xs font-mono text-indigo-400/90 bg-indigo-950/40 border border-indigo-800/40 px-2.5 py-1 rounded-full">
+          4,096 IVF clusters
+        </span>
+        <button id="lang-toggle-btn" onclick="toggleLang()" class="text-xs font-mono font-semibold text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg border border-slate-700 hover:border-teal-500/60 bg-slate-900 transition cursor-pointer">
+          EN / UK
+        </button>
+        <a href="/docs" target="_blank" id="api-docs-link" class="text-xs font-medium text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700 bg-slate-900 transition flex items-center gap-1.5">
+          <span data-i18n="apiDocs">API Docs</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8">
+    <!-- Search Input -->
+    <div class="relative flex items-center">
+      <input
+        id="query-input"
+        type="text"
+        class="w-full bg-slate-900/90 border-2 border-slate-800 rounded-2xl py-4 pl-12 pr-28 text-base text-slate-100 placeholder-slate-500 focus:outline-none focus:border-teal-500/80 focus:ring-4 focus:ring-teal-500/10 shadow-2xl transition"
+        autocomplete="off"
+        autofocus
+      />
+      <svg class="w-5 h-5 text-slate-400 absolute left-4 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+      </svg>
+      <div class="absolute right-3 flex items-center gap-2">
+        <button id="clear-btn" class="hidden text-slate-400 hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-800 transition">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+        <button id="search-btn" class="bg-gradient-to-r from-teal-500 to-teal-600 hover:from-teal-400 hover:to-teal-500 text-white font-medium text-sm px-4 py-2 rounded-xl shadow-lg shadow-teal-500/20 transition cursor-pointer">
+          <span data-i18n="searchBtn">Search</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Search Mode Selector & Filters -->
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="inline-flex rounded-xl bg-slate-900/90 border border-slate-800 p-1 text-xs shadow-inner">
+        <button id="mode-hybrid" onclick="setMode('hybrid')" class="mode-btn px-3.5 py-1.5 rounded-lg font-medium transition bg-teal-500/20 text-teal-300 border border-teal-500/30" data-i18n="modeHybrid">
+          ⚡ Hybrid (Neural + Lexical)
+        </button>
+        <button id="mode-exact" onclick="setMode('exact')" class="mode-btn px-3.5 py-1.5 rounded-lg font-medium text-slate-400 hover:text-slate-200 transition" data-i18n="modeExact">
+          🔍 Exact (Lexical)
+        </button>
+        <button id="mode-semantic" onclick="setMode('semantic')" class="mode-btn px-3.5 py-1.5 rounded-lg font-medium text-slate-400 hover:text-slate-200 transition" data-i18n="modeSemantic">
+          🧠 Semantic (Vector Only)
+        </button>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-1.5 text-xs text-slate-400">
+          <span class="text-slate-500" data-i18n="pageSize">Batch:</span>
+          <select id="page-size-select" class="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-teal-500/80 font-mono">
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-1.5 text-xs text-slate-400">
+          <span class="text-slate-500" data-i18n="groupId">Group ID:</span>
+          <input id="group-filter" type="number" class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 w-28 focus:outline-none focus:border-teal-500/80 font-mono" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Options & Tuning Drawer -->
+    <div class="mt-3 flex flex-wrap items-center justify-between text-xs text-slate-400 gap-3">
+      <button id="toggle-tuning-btn" class="hover:text-slate-200 transition flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg hover:bg-slate-900 border border-transparent hover:border-slate-800">
+        <span data-i18n="rankingParams">Ranking Parameters</span>
+        <span id="tuning-arrow" class="text-[10px]">▼</span>
+      </button>
+      <div class="flex items-center gap-3">
+        <label class="flex items-center gap-1.5 cursor-pointer select-none">
+          <input id="dedup-toggle" type="checkbox" checked class="rounded border-slate-700 bg-slate-900 text-teal-500 focus:ring-0 w-3.5 h-3.5">
+          <span data-i18n="deduplicate">Deduplicate</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Collapsible Tuning Panel -->
+    <div id="tuning-panel" class="hidden mt-3 p-4 rounded-xl bg-slate-900/70 border border-slate-800/80 text-xs">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-slate-400" data-i18n="semanticWeight">Semantic Weight:</span>
+            <span id="w-match-val" class="font-mono text-teal-400">0.85</span>
+          </div>
+          <input id="w-match-slider" type="range" min="0" max="1" step="0.05" value="0.85" class="w-full accent-teal-500">
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-slate-400" data-i18n="recencyWeight">Recency Weight:</span>
+            <span id="w-recency-val" class="font-mono text-purple-400">0.10</span>
+          </div>
+          <input id="w-recency-slider" type="range" min="0" max="1" step="0.05" value="0.10" class="w-full accent-purple-500">
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="text-slate-400" data-i18n="halfLife">Recency Half-Life:</span>
+            <span id="half-life-val" class="font-mono text-cyan-400">14 days</span>
+          </div>
+          <input id="half-life-slider" type="range" min="1" max="60" step="1" value="14" class="w-full accent-cyan-500">
+        </div>
+      </div>
+    </div>
+
+    <!-- Telemetry Bar -->
+    <div id="telemetry-bar" class="hidden mt-6 flex flex-wrap items-center justify-between text-xs border-y border-slate-800/80 py-2.5 px-1 gap-2">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span id="stat-count" class="font-medium text-slate-200"></span>
+        <span id="stat-dedup-badge" class="hidden text-[11px] text-amber-300/90 bg-amber-950/60 border border-amber-800/50 px-2 py-0.5 rounded-md font-mono" data-i18n="dedupActive">deduplication active</span>
+        <span class="text-slate-600">•</span>
+        <span id="stat-latency" class="font-mono text-teal-400"></span>
+        <span class="text-slate-600">•</span>
+        <span id="stat-routing" class="text-slate-400"></span>
+      </div>
+      <div id="stat-candidates" class="text-slate-500 font-mono text-[11px]"></div>
+    </div>
+
+    <!-- Loading Skeleton -->
+    <div id="loading" class="hidden mt-8 space-y-4">
+      <div class="animate-pulse p-5 rounded-2xl bg-slate-900/60 border border-slate-800/60 space-y-3">
+        <div class="h-4 bg-slate-800 rounded w-1/3"></div>
+        <div class="h-3 bg-slate-800/60 rounded w-full"></div>
+      </div>
+    </div>
+
+    <!-- Results Feed -->
+    <div id="results" class="mt-6 space-y-4"></div>
+
+    <!-- Load More -->
+    <div id="load-more-container" class="hidden mt-8 text-center pb-8">
+      <button id="load-more-btn" class="bg-slate-900/90 hover:bg-slate-800 border border-slate-700 hover:border-teal-500/60 text-slate-200 hover:text-white font-medium text-xs px-6 py-3 rounded-xl shadow-xl transition flex items-center justify-center gap-2.5 mx-auto cursor-pointer">
+        <span id="load-more-text"></span>
+      </button>
+    </div>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="mt-16 text-center text-slate-500 py-12">
+      <svg class="w-12 h-12 mx-auto text-slate-700 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+      </svg>
+      <p class="text-sm" data-i18n="emptyTitle">Enter a query above to search across indexed message streams.</p>
+      <p class="text-xs text-slate-600 mt-1" data-i18n="emptySubtitle">Residual PQ48 + Zero-Copy Inverted Lexical Index</p>
+    </div>
+  </main>
+
+  <script>
+    const I18N = {
+      en: {
+        brandSubtitle: "Hybrid Search",
+        apiDocs: "API Docs",
+        searchPlaceholder: 'Search messages (supports "exact phrase", -exclude)...',
+        searchBtn: "Search",
+        modeHybrid: "⚡ Hybrid (Neural + Lexical)",
+        modeExact: "🔍 Exact (Lexical)",
+        modeSemantic: "🧠 Semantic (Vector Only)",
+        pageSize: "Batch:",
+        groupId: "Group ID:",
+        groupOptional: "Optional",
+        rankingParams: "Ranking Parameters",
+        deduplicate: "Deduplicate",
+        semanticWeight: "Semantic Weight:",
+        recencyWeight: "Recency Weight:",
+        halfLife: "Recency Half-Life:",
+        days: "days",
+        dedupActive: "dedup on",
+        emptyTitle: "Enter a query above to search across indexed message streams.",
+        emptySubtitle: "Residual PQ48 + Zero-Copy Inverted Lexical Index",
+        foundMatches: (total, shown) => `Found ~<b class="text-teal-300">${total}</b> matches <span class="text-slate-400 font-normal">(showing 1–${shown})</span>`,
+        candidatesScanned: (n) => `${n} candidates evaluated`,
+        noMatches: (q) => `No matches found for "${q}".`,
+        didYouMean: (sug, orig) => `💡 Showing results for: <b class="font-bold underline cursor-pointer text-teal-200" onclick="queryInput.value='${sug}'; runSearch(false);">${sug}</b> (corrected from "${orig}")`,
+        splitTerms: "✂️ Compound Split:",
+        keywordsBadge: "Keywords",
+        scoreBadge: "Score",
+        semanticMeter: "Semantic:",
+        lexicalMeter: "Lexical:",
+        recencyMeter: "Recency:",
+        offsetLabel: "Offset",
+        debugJson: "Debug JSON",
+        openSource: "Open Source",
+        loadMore: (n) => `Load more (+${n})`,
+        messagesStat: (n) => `● ${n} messages`,
+        clustersStat: (n) => `${n} IVF clusters`,
+        authTitle: "Search Access",
+        authSubtitle: "Enter passcode to continue",
+        authPlaceholder: "passcode",
+        authSubmit: "Submit",
+        authInvalid: "Invalid passcode. Try again.",
+        searchError: (e) => `Search error: ${e}`,
+      },
+      uk: {
+        brandSubtitle: "Семантичний пошук",
+        apiDocs: "Документація API",
+        searchPlaceholder: 'Пошук повідомлень (підтримує "точну фразу", -виключення)...',
+        searchBtn: "Знайти",
+        modeHybrid: "⚡ Гібридний (Нейро + Слова)",
+        modeExact: "🔍 Точний (Лексичний)",
+        modeSemantic: "🧠 Семантичний (Тільки вектори)",
+        pageSize: "Порція:",
+        groupId: "ID групи:",
+        groupOptional: "Опціонально",
+        rankingParams: "Параметри ранжування",
+        deduplicate: "Дедуплікація",
+        semanticWeight: "Вага семантики:",
+        recencyWeight: "Вага свіжості:",
+        halfLife: "Період напіврозпаду:",
+        days: "днів",
+        dedupActive: "дедуплікація увімкнена",
+        emptyTitle: "Введіть запит для пошуку серед індексованих повідомлень.",
+        emptySubtitle: "Residual PQ48 + Інвертований лексичний індекс (mmap)",
+        foundMatches: (total, shown) => `Знайдено ~<b class="text-teal-300">${total}</b> повідомлень <span class="text-slate-400 font-normal">(показано 1–${shown})</span>`,
+        candidatesScanned: (n) => `${n} кандидатів оцінено`,
+        noMatches: (q) => `Нічого не знайдено за запитом "${q}".`,
+        didYouMean: (sug, orig) => `💡 Результати за запитом: <b class="font-bold underline cursor-pointer text-teal-200" onclick="queryInput.value='${sug}'; runSearch(false);">${sug}</b> (виправлено з "${orig}")`,
+        splitTerms: "✂️ Розбиття слів:",
+        keywordsBadge: "Ключові слова",
+        scoreBadge: "Оцінка",
+        semanticMeter: "Семантика:",
+        lexicalMeter: "Лексика:",
+        recencyMeter: "Свіжість:",
+        offsetLabel: "Зсув",
+        debugJson: "JSON відладки",
+        openSource: "Джерело",
+        loadMore: (n) => `Показати більше (+${n})`,
+        messagesStat: (n) => `● ${n} повідомлень`,
+        clustersStat: (n) => `${n} кластерів IVF`,
+        authTitle: "Доступ до пошуку",
+        authSubtitle: "Введіть код доступу",
+        authPlaceholder: "код",
+        authSubmit: "Надіслати",
+        authInvalid: "Невірний код. Спробуйте ще раз.",
+        searchError: (e) => `Помилка пошуку: ${e}`,
+      }
+    };
+
+    function detectInitialLang(serverDefault) {
+      const urlLang = new URLSearchParams(window.location.search).get('lang');
+      if (urlLang === 'en' || urlLang === 'uk') return urlLang;
+      const saved = localStorage.getItem('threadex_lang');
+      if (saved === 'en' || saved === 'uk') return saved;
+      if (serverDefault === 'en' || serverDefault === 'uk') return serverDefault;
+      const navLang = (navigator.language || 'en').toLowerCase();
+      return navLang.startsWith('uk') ? 'uk' : 'en';
+    }
+
+    let currentLang = detectInitialLang('auto');
+    let serverConfig = { auth_required: false, total_records: 0, num_centroids: 4096 };
+    let currentMode = 'hybrid';
+    let currentOffset = 0;
+    let accumulatedResults = [];
+    let lastData = null;
+
+    const queryInput = document.getElementById('query-input');
+    const searchBtn = document.getElementById('search-btn');
+    const clearBtn = document.getElementById('clear-btn');
+    const resultsContainer = document.getElementById('results');
+    const loadingElem = document.getElementById('loading');
+    const emptyState = document.getElementById('empty-state');
+    const telemetryBar = document.getElementById('telemetry-bar');
+    const statDedupBadge = document.getElementById('stat-dedup-badge');
+    const loadMoreContainer = document.getElementById('load-more-container');
+    const loadMoreBtn = document.getElementById('load-more-btn');
+    const loadMoreText = document.getElementById('load-more-text');
+    const groupFilter = document.getElementById('group-filter');
+    const pageSizeSelect = document.getElementById('page-size-select');
+    const dedupToggle = document.getElementById('dedup-toggle');
+    const wMatchSlider = document.getElementById('w-match-slider');
+    const wRecencySlider = document.getElementById('w-recency-slider');
+    const halfLifeSlider = document.getElementById('half-life-slider');
+    const authModal = document.getElementById('auth-gate-modal');
+    const authInput = document.getElementById('auth-passcode-input');
+    const authSendBtn = document.getElementById('auth-send-btn');
+    const authErrorMsg = document.getElementById('auth-error-msg');
+
+    function applyTranslations() {
+      const t = I18N[currentLang];
+      document.documentElement.lang = currentLang;
+      document.getElementById('lang-toggle-btn').textContent = currentLang === 'en' ? 'EN / uk' : 'en / UK';
+      document.getElementById('brand-subtitle').textContent = t.brandSubtitle;
+      queryInput.placeholder = t.searchPlaceholder;
+      groupFilter.placeholder = t.groupOptional;
+      document.getElementById('half-life-val').textContent = `${halfLifeSlider.value} ${t.days}`;
+      document.getElementById('auth-title').textContent = t.authTitle;
+      document.getElementById('auth-subtitle').textContent = t.authSubtitle;
+      authInput.placeholder = t.authPlaceholder;
+      document.getElementById('auth-send-label').textContent = t.authSubmit;
+      document.getElementById('corpus-stat').textContent = t.messagesStat((serverConfig.total_records || 0).toLocaleString());
+      document.getElementById('cluster-stat').textContent = t.clustersStat((serverConfig.num_centroids || 4096).toLocaleString());
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (t[key]) el.textContent = t[key];
+      });
+      if (lastData) renderResults(lastData, false, true);
+    }
+
+    window.toggleLang = function() {
+      currentLang = currentLang === 'en' ? 'uk' : 'en';
+      localStorage.setItem('threadex_lang', currentLang);
+      applyTranslations();
+    };
+
+    async function initApp() {
+      try {
+        const res = await fetch('/api/config');
+        if (res.ok) {
+          serverConfig = await res.json();
+          if (serverConfig.ui_title) document.getElementById('brand-title').textContent = serverConfig.ui_title;
+          currentLang = detectInitialLang(serverConfig.default_lang);
+        }
+      } catch (_) {}
+      applyTranslations();
+      checkAuth();
+    }
+
+    function checkAuth() {
+      if (!serverConfig.auth_required) {
+        authModal.classList.add('hidden');
+        return;
+      }
+      const token = localStorage.getItem('threadex_session_token');
+      if (token) authModal.classList.add('hidden');
+      else {
+        authModal.classList.remove('hidden');
+        setTimeout(() => authInput.focus(), 50);
+      }
+    }
+
+    authInput.addEventListener('input', () => {
+      authErrorMsg.classList.add('hidden');
+      authSendBtn.classList.toggle('hidden', authInput.value.trim().length === 0);
+    });
+    authInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && authInput.value.trim()) submitAuthChallenge();
+    });
+    authSendBtn.addEventListener('click', submitAuthChallenge);
+
+    async function submitAuthChallenge() {
+      const resp = await fetch('/api/auth/challenge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: authInput.value.trim() })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        localStorage.setItem('threadex_session_token', data.token);
+        authModal.classList.add('hidden');
+        queryInput.focus();
+      } else {
+        authErrorMsg.textContent = I18N[currentLang].authInvalid;
+        authErrorMsg.classList.remove('hidden');
+      }
+    }
+
+    wMatchSlider.addEventListener('input', e => document.getElementById('w-match-val').textContent = parseFloat(e.target.value).toFixed(2));
+    wRecencySlider.addEventListener('input', e => document.getElementById('w-recency-val').textContent = parseFloat(e.target.value).toFixed(2));
+    halfLifeSlider.addEventListener('input', e => document.getElementById('half-life-val').textContent = `${e.target.value} ${I18N[currentLang].days}`);
+
+    document.getElementById('toggle-tuning-btn').addEventListener('click', () => {
+      const isHidden = document.getElementById('tuning-panel').classList.toggle('hidden');
+      document.getElementById('tuning-arrow').textContent = isHidden ? '▼' : '▲';
+    });
+
+    queryInput.addEventListener('input', () => clearBtn.classList.toggle('hidden', queryInput.value.trim() === ''));
+    clearBtn.addEventListener('click', () => { queryInput.value = ''; clearBtn.classList.add('hidden'); queryInput.focus(); });
+    queryInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') runSearch(false); });
+    searchBtn.addEventListener('click', () => runSearch(false));
+    pageSizeSelect.addEventListener('change', () => { if (queryInput.value.trim()) runSearch(false); });
+    loadMoreBtn.addEventListener('click', () => {
+      currentOffset += parseInt(pageSizeSelect.value, 10) || 10;
+      runSearch(true);
+    });
+
+    window.setMode = function(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.className = 'mode-btn px-3.5 py-1.5 rounded-lg font-medium text-slate-400 hover:text-slate-200 transition';
+      });
+      const activeBtn = document.getElementById(`mode-${mode}`);
+      if (activeBtn) activeBtn.className = 'mode-btn px-3.5 py-1.5 rounded-lg font-medium transition bg-teal-500/20 text-teal-300 border border-teal-500/30';
+      if (queryInput.value.trim()) runSearch(false);
+    };
+
+    async function runSearch(isAppend = false) {
+      const q = queryInput.value.trim();
+      if (!q) return;
+      const token = localStorage.getItem('threadex_session_token') || '';
+      if (serverConfig.auth_required && !token) { checkAuth(); return; }
+
+      const pageSize = parseInt(pageSizeSelect.value, 10) || 10;
+      if (!isAppend) {
+        currentOffset = 0;
+        accumulatedResults = [];
+        loadingElem.classList.remove('hidden');
+        emptyState.classList.add('hidden');
+        resultsContainer.innerHTML = '';
+        telemetryBar.classList.add('hidden');
+        loadMoreContainer.classList.add('hidden');
+      }
+
+      const params = new URLSearchParams({
+        q, mode: currentMode, top_k: pageSize.toString(), offset: currentOffset.toString(),
+        w_match: wMatchSlider.value, w_recency: wRecencySlider.value, half_life_days: halfLifeSlider.value,
+        dedup: dedupToggle.checked.toString(),
+      });
+      if (groupFilter.value.trim()) params.append('group_id', groupFilter.value.trim());
+
+      try {
+        const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
+        const res = await fetch(`/api/search?${params.toString()}`, { headers });
+        if (res.status === 401) {
+          localStorage.removeItem('threadex_session_token');
+          checkAuth();
+          return;
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        lastData = data;
+        renderResults(data, isAppend, false);
+      } catch (err) {
+        resultsContainer.innerHTML = `<div class="p-4 rounded-xl bg-red-950/40 border border-red-800 text-red-300 text-sm">${I18N[currentLang].searchError(err.message)}</div>`;
+      } finally {
+        loadingElem.classList.add('hidden');
+      }
+    }
+
+    function renderResults(data, isAppend = false, isRerender = false) {
+      const t = I18N[currentLang];
+      telemetryBar.classList.remove('hidden');
+
+      let startIdx = 0;
+      let itemsToRender = data.results;
+      if (isRerender) {
+        itemsToRender = accumulatedResults;
+      } else {
+        startIdx = accumulatedResults.length;
+        accumulatedResults.push(...data.results);
+      }
+
+      const totalFound = data.total_matches || data.total_candidates || accumulatedResults.length;
+      document.getElementById('stat-count').innerHTML = t.foundMatches(totalFound.toLocaleString(), accumulatedResults.length);
+      statDedupBadge.classList.toggle('hidden', !dedupToggle.checked);
+      document.getElementById('stat-latency').textContent = `⏱️ ${data.latency_ms.toFixed(1)} ms`;
+      document.getElementById('stat-routing').textContent = data.routing_mode;
+      document.getElementById('stat-candidates').textContent = t.candidatesScanned(data.total_candidates.toLocaleString());
+
+      let rewriteBanner = '';
+      if ((!isAppend || isRerender) && data.did_you_mean && data.did_you_mean.toLowerCase() !== data.query.toLowerCase()) {
+        rewriteBanner += `<div class="mb-4 p-3 bg-teal-950/50 border border-teal-700/60 rounded-xl text-teal-300 text-xs">${t.didYouMean(escapeHtml(data.did_you_mean), escapeHtml(data.query))}</div>`;
+      }
+      if ((!isAppend || isRerender) && data.split_terms && data.split_terms.length > 0) {
+        rewriteBanner += `<div class="mb-4 p-3 bg-indigo-950/50 border border-indigo-700/60 rounded-xl text-indigo-300 text-xs">${t.splitTerms} ${data.split_terms.map(s => `<code class="bg-indigo-900/60 px-1.5 py-0.5 rounded font-mono">${escapeHtml(s)}</code>`).join(' ')}</div>`;
+      }
+
+      if (accumulatedResults.length === 0) {
+        resultsContainer.innerHTML = rewriteBanner + `<div class="text-center py-12 text-slate-500">${t.noMatches(escapeHtml(data.query))}</div>`;
+        loadMoreContainer.classList.add('hidden');
+        return;
+      }
+
+      const cardsHtml = itemsToRender.map((r, i) => {
+        const itemNumber = startIdx + i + 1;
+        const scorePct = (r.similarity * 100).toFixed(1);
+        const matchPct = ((r.semantic_score || 0) * 100).toFixed(1);
+        const lexPct = ((r.lexical_score || 0) * 100).toFixed(1);
+        const recencyPct = ((r.recency_score || 0) * 100).toFixed(1);
+
+        return `
+          <div class="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-slate-700/80 transition shadow-lg space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="font-mono text-xs font-bold text-teal-400 bg-teal-950/60 border border-teal-800/60 px-2 py-0.5 rounded-lg">#${itemNumber}</span>
+                <span class="font-semibold text-sm text-slate-200">${escapeHtml(r.group_name || `Group ${r.group_id}`)}</span>
+                <span class="text-xs text-slate-500 font-mono">${escapeHtml(r.date)}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                ${r.lexical_score > 0 ? `<span class="font-mono text-xs px-2 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-700/60 text-emerald-300 font-medium">${t.keywordsBadge}: ${(r.lexical_score * 100).toFixed(0)}%</span>` : ''}
+                <div class="font-mono text-xs px-2.5 py-1 rounded-xl bg-gradient-to-r from-teal-950 to-indigo-950 border border-teal-800/50 text-teal-300 font-bold">${t.scoreBadge}: ${scorePct}%</div>
+              </div>
+            </div>
+            <div class="text-sm text-slate-200 leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(r.content)}</div>
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-800/60 text-[11px] font-mono text-slate-400">
+              <div class="bg-slate-950/50 p-2 rounded-lg border border-slate-800/40">
+                <div class="flex justify-between text-teal-400/90 mb-1"><span>${t.semanticMeter}</span><span>${matchPct}%</span></div>
+                <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden"><div class="bg-teal-500 h-full rounded-full" style="width: ${matchPct}%"></div></div>
+              </div>
+              <div class="bg-slate-950/50 p-2 rounded-lg border border-slate-800/40">
+                <div class="flex justify-between text-emerald-400/90 mb-1"><span>${t.lexicalMeter}</span><span>${lexPct}%</span></div>
+                <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden"><div class="bg-emerald-500 h-full rounded-full" style="width: ${lexPct}%"></div></div>
+              </div>
+              <div class="bg-slate-950/50 p-2 rounded-lg border border-slate-800/40">
+                <div class="flex justify-between text-purple-400/90 mb-1"><span>${t.recencyMeter}</span><span>${recencyPct}%</span></div>
+                <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden"><div class="bg-purple-500 h-full rounded-full" style="width: ${recencyPct}%"></div></div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
+              <div class="flex items-center gap-3 font-mono text-[11px]">
+                <span>MID: ${r.mid}</span>
+                <span>${t.offsetLabel}: ${r.storage_offset.toLocaleString()}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="toggleDebug(${itemNumber})" class="text-[11px] text-slate-400 hover:text-slate-200 px-2 py-1 rounded bg-slate-800/80 hover:bg-slate-800 transition">${t.debugJson}</button>
+                ${r.source_url ? `<a href="${escapeHtml(r.source_url)}" target="_blank" class="text-xs font-medium text-teal-400 hover:text-teal-300 px-2.5 py-1 rounded-lg bg-teal-950/50 border border-teal-800/60 transition">${t.openSource} →</a>` : ''}
+              </div>
+            </div>
+            <div id="debug-${itemNumber}" class="hidden mt-2 p-3 rounded-lg bg-black/60 border border-slate-800 text-[11px] font-mono text-slate-400 overflow-x-auto"><pre>${escapeHtml(JSON.stringify(r, null, 2))}</pre></div>
+          </div>
+        `;
+      }).join('');
+
+      if (!isAppend || isRerender) resultsContainer.innerHTML = rewriteBanner + cardsHtml;
+      else resultsContainer.insertAdjacentHTML('beforeend', cardsHtml);
+
+      const pageSize = parseInt(pageSizeSelect.value, 10) || 10;
+      if (data.has_more && data.results.length > 0) {
+        loadMoreContainer.classList.remove('hidden');
+        loadMoreText.textContent = t.loadMore(pageSize);
+      } else {
+        loadMoreContainer.classList.add('hidden');
+      }
+    }
+
+    window.toggleDebug = function(idx) {
+      const el = document.getElementById(`debug-${idx}`);
+      if (el) el.classList.toggle('hidden');
+    };
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    initApp();
+  </script>
+</body>
+</html>

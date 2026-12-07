@@ -1,0 +1,45 @@
+# Threadex Configuration Example
+# Copy to `threadex.toml` or run `threadex init`.
+
+[index]
+dir = "./index_data"
+records_file = "records_96.bin"
+centroids_file = "centroids_4096_f32.bin"
+pq_codebooks_file = "pq48_codebooks_f32.bin"
+lexicon_file = "lexical_lexicon.bin"
+postings_file = "lexical_postings.bin"
+ivf_offsets_file = "ivf_offsets.bin"
+ivf_postings_file = "ivf_postings.bin"
+group_catalog_file = "group_catalog.bin"
+model_name = "intfloat/multilingual-e5-small"
+device = "auto"          # "auto" | "cpu" | "cuda" | "mps"
+num_centroids = 4096
+max_seq_len = 96
+
+[provider]
+# Supported: "jsonl", "sqlite", "csv_offset", "custom"
+type = "jsonl"
+path = "./examples/sample_messages.jsonl"
+custom_class = ""        # e.g. "examples.custom_provider_example:InMemoryDictProvider"
+sqlite_table = "messages"
+# Column indices for csv_offset provider:
+csv_col_group_id = 0
+csv_col_group_name = 2
+csv_col_source_url = 4
+csv_col_date = 7
+csv_col_content = 9
+
+[server]
+host = "0.0.0.0"
+port = 8080
+auth_passcode = ""       # Set a passcode to require login in Web UI & API
+tokens_file = "auth_tokens.json"
+default_lang = "auto"    # "auto" (browser detect) | "en" | "uk"
+ui_title = "Threadex"
+ui_subtitle = "Hybrid Semantic Search"
+
+[ingestion]
+chunk_size = 50000
+batch_size = 2048
+dedup = true
+rust_tokenizer_so = ""

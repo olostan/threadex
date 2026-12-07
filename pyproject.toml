@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "threadex"
+version = "0.1.0"
+description = "Sub-millisecond hybrid semantic & lexical search engine over compressed streams of grouped messages."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+authors = [
+    {name = "Threadex Contributors"}
+]
+keywords = ["semantic-search", "vector-search", "pq48", "hybrid-search", "inverted-index", "mmap"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Database :: Database Engines/Servers",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.26.0",
+    "fastapi>=0.110.0",
+    "uvicorn[standard]>=0.27.0",
+    "pydantic>=2.6.0",
+    "tomli>=2.0.0; python_version < '3.11'",
+    "zstandard>=0.22.0",
+    "requests>=2.31.0",
+]
+
+[project.optional-dependencies]
+ml = [
+    "torch>=2.1.0",
+    "transformers>=4.38.0,<5.0.0",
+]
+all = [
+    "torch>=2.1.0",
+    "transformers>=4.38.0,<5.0.0",
+]
+
+[project.scripts]
+threadex = "threadex.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["threadex*"]
+
+[tool.setuptools.package-data]
+"threadex.server" = ["static/*"]

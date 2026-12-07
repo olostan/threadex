@@ -1,0 +1,39 @@
+[package]
+name = "threadex_core"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "threadex_core"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "build_ivf"
+path = "src/bin/build_ivf.rs"
+
+[[bin]]
+name = "build_lexical"
+path = "src/bin/build_lexical.rs"
+
+[[bin]]
+name = "search_cli"
+path = "src/bin/search_cli.rs"
+
+[[bin]]
+name = "merge_lexical"
+path = "src/bin/merge_lexical.rs"
+
+[dependencies]
+rayon = "1.10"
+memmap2 = "0.9"
+byteorder = "1.5"
+hashbrown = "0.15"
+clap = { version = "4.5", features = ["derive"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
